@@ -84,6 +84,36 @@ sudo bash master/scripts/sign-module.sh    # 第二次：真正签名并校验
 每次重新编译 `.ko` 后都要再跑一次 `sign-module.sh`（签名不会保留）。
 密钥放在 `master/keys/`，已 gitignore，私钥权限 0600。
 
+## VFIO 与中断重映射（VM 启动报 Operation not permitted）
+
+在 virt-manager 里加完这张卡、启动虚拟机时可能报：
+
+```
+qemu-system-x86_64: -device vfio-pci,host=0001:00:00.0: vfio 0001:00:00.0:
+failed to setup container for group 33: Failed to set iommu for container:
+Operation not permitted
+```
+
+原因不是权限，也不是 IOMMU group 没建好，而是 VFIO type1 的 **MSI 隔离检查**：
+`msi_device_has_isolated_msi()` 先看设备的 MSI 域有没有
+`IRQ_DOMAIN_FLAG_ISOLATED_MSI`，没有就回落到 `arch_is_isolated_msi()`（宿主有没有开
+VT-d/AMD-Vi 的中断重映射）。软件 IOMMU 造出来的设备没有 MSI 域，宿主又没开中断重映射时，
+这条检查必然失败，VFIO 直接返回 `-EPERM`。
+
+两种解法：
+
+1. **开发机**：允许“不安全”中断（只影响 VFIO 的加固，不影响我们的假设备，因为它没有真实 DMA）：
+
+   ```bash
+   sudo bash master/scripts/vfio-allow-unsafe.sh
+   ```
+
+   脚本会设置 `/sys/module/vfio_iommu_type1/parameters/allow_unsafe_interrupts=1`，
+   并写入 `/etc/modprobe.d/svgpu-vfio-noiommu.conf` 持久化。
+
+2. **干净解法**：BIOS/UEFI 里打开 VT-d / AMD-Vi 并确保中断重映射生效，重启后
+   `arch_is_isolated_msi()` 返回 true，就不需要上面的参数了。
+
 ## 加载与验证
 
 ```bash

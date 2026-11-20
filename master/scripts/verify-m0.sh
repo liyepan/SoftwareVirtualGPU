@@ -123,6 +123,21 @@ else
 fi
 
 echo
+echo "== VFIO interrupt isolation =="
+VFIOP=/sys/module/vfio_iommu_type1/parameters/allow_unsafe_interrupts
+if [ -r "$VFIOP" ]; then
+	if [ "$(cat "$VFIOP")" = "Y" ]; then
+		ok "allow_unsafe_interrupts=Y (VFIO will attach a device without isolated MSI)"
+	else
+		echo "  [warn] allow_unsafe_interrupts=$(cat "$VFIOP")"
+		echo "         starting a VM with this device fails with"
+		echo "         'Failed to set iommu for container: Operation not permitted'"
+		echo "         unless the host has interrupt remapping."
+		echo "         fix: sudo bash scripts/vfio-allow-unsafe.sh"
+	fi
+fi
+
+echo
 echo "== summary =="
 echo "  pass: $PASS   fail: $FAIL"
 [ "$FAIL" -eq 0 ] && echo "verify-m0: OK" || echo "verify-m0: FAILED"
