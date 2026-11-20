@@ -24,3 +24,4 @@ master/build.log
 master/svgpu.ko
 master/modules.order
 master/Module.symvers
+master/keys/

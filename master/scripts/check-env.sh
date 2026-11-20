@@ -72,15 +72,15 @@ echo "== module loading =="
 if [ -r /sys/kernel/security/lockdown ]; then
 	LOCKDOWN="$(cat /sys/kernel/security/lockdown)"
 	case "$LOCKDOWN" in
-	*none*) ok "lockdown: $LOCKDOWN" ;;
-	*)      bad  "lockdown: $LOCKDOWN  (unsigned modules will be refused; boot with lockdown=none or sign the module)" ;;
+	*"[none]"*) ok "lockdown: $LOCKDOWN" ;;
+	*)          bad  "lockdown active: $LOCKDOWN  (unsigned modules are refused; sign with master/scripts/sign-module.sh or boot with lockdown=none)" ;;
 	esac
 fi
 
 if command -v mokutil >/dev/null 2>&1; then
 	SB="$(mokutil --sb-state 2>&1 | tr '\n' ' ')"
 	case "$SB" in
-	*"SecureBoot enabled"*) bad "Secure Boot enabled: an unsigned svgpu.ko will not load (enroll a MOK or disable Secure Boot for this test host)" ;;
+	*"SecureBoot enabled"*) bad "Secure Boot enabled: svgpu.ko must be signed - run: sudo bash master/scripts/sign-module.sh (or disable Secure Boot for this test host)" ;;
 	*)                      ok "Secure Boot: $SB" ;;
 	esac
 fi

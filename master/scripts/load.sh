@@ -22,8 +22,17 @@ if lsmod | grep -q '^svgpu '; then
 fi
 
 echo "load: insmod $MOD"
-if ! insmod "$MOD"; then
-	echo "load: insmod failed"
+if ! OUT="$(insmod "$MOD" 2>&1)"; then
+	echo "load: insmod failed: $OUT"
+	case "$OUT" in
+	*"Key was rejected"*|*"rejected by service"*|*"unsigned module"*|*"Loading of unsigned module"*)
+		echo
+		echo "load: Secure Boot refuses the unsigned module."
+		echo "load: sign it once (MOK), then load again:"
+		echo "load:   sudo bash $ROOT/scripts/sign-module.sh"
+		echo
+		;;
+	esac
 	dmesg | tail -n 30
 	exit 1
 fi

@@ -63,6 +63,27 @@ bash scripts/build.sh
 `build.sh` 成功时输出 `svgpu.ko`；失败时把 `master/build.log` 里的
 `error:` 行贴回来（一般 10–30 行）。
 
+## Secure Boot 与模块签名
+
+Fedora 开着 Secure Boot 时会拒绝未签名模块（`insmod: Key was rejected by service`，
+dmesg 里是 `Loading of unsigned module is rejected`）。两条路：
+
+**A. 关掉 Secure Boot**（测试机最省事）：UEFI 设置里关闭，重启即可。
+
+**B. 用 MOK 签名**（保留 Secure Boot）：
+
+```bash
+bash master/scripts/build.sh
+sudo bash master/scripts/sign-module.sh    # 第一次：生成密钥，提示 enroll
+sudo mokutil --import master/keys/svgpu-mok.der
+sudo reboot
+# 重启后蓝色的 MokManager 界面：Enroll MOK -> Continue -> Yes -> 输入刚才设的密码 -> 重启
+sudo bash master/scripts/sign-module.sh    # 第二次：真正签名并校验
+```
+
+每次重新编译 `.ko` 后都要再跑一次 `sign-module.sh`（签名不会保留）。
+密钥放在 `master/keys/`，已 gitignore，私钥权限 0600。
+
 ## 加载与验证
 
 ```bash
