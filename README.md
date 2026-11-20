@@ -6,7 +6,8 @@
 客户机侧是配套的 WDDM 驱动，主机侧把图形命令翻译成 Vulkan/OpenGL 调用。项目不依赖 GPU 直通，
 显示保留 virtio-gpu 的 Red Hat DOD，画面通过 Looking Glass 转发。
 
-> 状态：设计阶段。仓库目前只有本文档，尚无实现代码；模块与文件名为暂定名。
+> 状态：M0 开发中。宿主侧代码在 [master/](master/README.md)（Linux 内核模块 `svgpu.ko`，
+> 虚拟 PCI 主机桥 + 软件 IOMMU + VFIO），客户机 Windows 驱动在 `slave/`（未开始）。
 
 ## 目标
 
@@ -87,6 +88,14 @@ Cyborg 的 pci-sim 已经证明这条路可行：它用内核模块创建 fake P
 
 代价：虚拟 PCI 总线、IOMMU group、VFIO 都不是稳定的外部 API，跨内核版本容易碎；
 fake IOMMU 也不是安全边界。这条路线定位为开发/测试用途。
+
+## 代码布局
+
+| 目录 | 内容 | 构建位置 |
+|---|---|---|
+| `master/` | 宿主侧：`svgpu.ko` 内核模块，后续 `svgpud` 守护进程 | Linux 宿主机（Fedora，`bash scripts/build.sh`） |
+| `slave/` | 客户机侧：Windows WDDM 驱动（KMD `svgpu.sys` + UMD） | Windows 开发 VM（`tools/build.bat`） |
+| `tools/` | Windows 开发机/测试机的构建、部署、收日志脚本 | — |
 
 ## 组件
 

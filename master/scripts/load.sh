@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# svgpu - load the module and show what the host discovered.
+#
+#   sudo bash scripts/load.sh
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+MOD="$ROOT/svgpu.ko"
+
+if [ "$(id -u)" -ne 0 ]; then
+	exec sudo -E bash "$0" "$@"
+fi
+
+if [ ! -f "$MOD" ]; then
+	echo "load: $MOD not found - run scripts/build.sh first"
+	exit 1
+fi
+
+if lsmod | grep -q '^svgpu '; then
+	echo "load: svgpu already loaded, reloading"
+	rmmod svgpu || exit 1
+fi
+
+echo "load: insmod $MOD"
+if ! insmod "$MOD"; then
+	echo "load: insmod failed"
+	dmesg | tail -n 30
+	exit 1
+fi
+
+sleep 1
+
+echo
+echo "== dmesg =="
+dmesg | grep -i svgpu | tail -n 30
+
+echo
+echo "== lspci =="
+lspci -D -nn -d 5356: 2>/dev/null || echo "(no device with vendor 5356 yet)"
+
+DEV="$(lspci -D -d 5356: 2>/dev/null | awk '{print $1}' | head -n1)"
+if [ -n "$DEV" ]; then
+	echo
+	echo "== $DEV =="
+	lspci -D -s "$DEV" -vv 2>/dev/null | head -n 40
+	echo
+	echo "== sysfs =="
+	ls -l "/sys/bus/pci/devices/$DEV/" 2>/dev/null | grep -E 'iommu_group|resource|driver|vendor|class' || true
+	echo
+	echo "== iommu group =="
+	readlink -f "/sys/bus/pci/devices/$DEV/iommu_group" 2>/dev/null || echo "(none)"
+fi
+
+echo
+echo "load: done"

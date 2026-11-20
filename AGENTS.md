@@ -14,11 +14,21 @@
 ## 当前阶段
 
 M0 是宿主 Linux 侧的虚拟 PCI 设备；Windows 驱动（WDDM KMD + UMD）在 M2 之后。
-本机只负责 Windows 驱动；宿主侧代码需要 Linux 环境，不在本机构建。
+
+## 代码布局
+
+| 目录 | 内容 | 在哪构建 |
+|---|---|---|
+| `master/` | 宿主侧：`svgpu.ko`（虚拟 PCI host bridge + 软件 IOMMU + 后续 VFIO 变体驱动、`/dev/svgpu`、`svgpud`） | 用户的 Fedora 宿主机：`bash master/scripts/build.sh` |
+| `slave/` | 客户机侧：Windows WDDM 驱动（KMD + UMD） | 本机（Windows 开发 VM）：`tools/build.bat` |
+
+宿主侧内核模块只在本机写代码，编译/加载由用户在 Fedora 主机上跑
+`master/scripts/*.sh` 完成，输出贴回来。宿主内核：`7.3.3-300.fc45.x86_64`。
+本机没有 Linux 环境（无 WSL/Docker/编译器），不要试图在本机构建 `master/`。
 
 ## 构建
 
-在仓库根目录：
+Windows 驱动（`slave/`，尚未创建），在仓库根目录：
 
 ~~~bash
 cmd.exe //c "C:\\svgpu\\src\\tools\\build.bat" Debug

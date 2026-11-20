@@ -7,3 +7,20 @@ driver/x64/
 *.cer
 *.dmp
 *.etl
+
+# kernel module build output (master/)
+master/*.o
+master/*.ko
+master/*.mod
+master/*.mod.c
+master/*.mod.o
+master/*.o.d
+master/*.symvers
+master/*.order
+master/.*.cmd
+master/.tmp_versions/
+master/build/
+master/build.log
+master/svgpu.ko
+master/modules.order
+master/Module.symvers
