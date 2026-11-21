@@ -19,7 +19,12 @@ fi
 # Read /proc/modules directly: lsmod | grep -q would trip pipefail via SIGPIPE
 if grep -q '^svgpu ' /proc/modules 2>/dev/null; then
 	echo "load: svgpu already loaded, unloading first"
-	rmmod svgpu || { echo "load: rmmod failed (in use?)"; exit 1; }
+	if ! rmmod svgpu; then
+		echo "load: rmmod failed - a VM that owns the device is probably running."
+		echo "load: shut it down first (virt-manager, or: sudo virsh shutdown <vm>)"
+		echo "load: check with: sudo virsh list --all"
+		exit 1
+	fi
 fi
 
 echo "load: insmod $MOD"

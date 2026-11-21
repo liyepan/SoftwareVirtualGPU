@@ -24,7 +24,11 @@ done
 
 if grep -q '^svgpu ' /proc/modules 2>/dev/null; then
 	echo "unload: rmmod svgpu"
-	rmmod svgpu || exit 1
+	if ! rmmod svgpu; then
+		echo "unload: rmmod failed - shut down any VM that owns the device first"
+		echo "unload: (sudo virsh list --all)"
+		exit 1
+	fi
 else
 	echo "unload: svgpu is not loaded"
 fi
