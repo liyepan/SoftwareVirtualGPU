@@ -114,6 +114,41 @@ VT-d/AMD-Vi 的中断重映射）。软件 IOMMU 造出来的设备没有 MSI �
 2. **干净解法**：BIOS/UEFI 里打开 VT-d / AMD-Vi 并确保中断重映射生效，重启后
    `arch_is_isolated_msi()` 返回 true，就不需要上面的参数了。
 
+## 虚拟机起不来：RLIMIT_MEMLOCK
+
+加了这张卡之后启动虚拟机，宿主 dmesg 里出现：
+
+```
+vfio_pin_pages_remote: RLIMIT_MEMLOCK (9663676416) exceeded
+```
+
+VFIO 必须把客户机整块内存 pin 住；QEMU 进程的 memlock 上限不够，DMA 映射就会失败、
+虚拟机直接退出。修法：
+
+```bash
+sudo bash master/scripts/fix-memlock.sh
+```
+
+脚本会给 `virtqemud`（或 `libvirtd`）写一个 systemd drop-in
+`LimitMEMLOCK=infinity` 并重启守护进程。**重启守护进程会断开 virt-manager 连接**，
+先把运行中的虚拟机停掉。
+
+验证：启动虚拟机后
+
+```bash
+grep -i 'max locked memory' /proc/$(pgrep -x qemu-system-x86_64)/limits
+# Max locked memory         unlimited            unlimited            bytes
+```
+
+另外这两行是正常的，不是错误：
+
+```
+vfio-pci 0001:00:00.0: can't derive routing for PCI INT A
+vfio-pci 0001:00:00.0: PCI INT A: no GSI
+```
+
+这张卡只声明 MSI-X，不声明 INTx 引脚（早期版本声明了 pin A 但背后没有 GSI 路由）。
+
 ## 加载与验证
 
 ```bash

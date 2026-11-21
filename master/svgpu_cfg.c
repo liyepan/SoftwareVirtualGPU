@@ -216,8 +216,12 @@ void svgpu_init_config_space(struct svgpu_pci_func *func, u32 class_code)
 	cfg_write16(cfg, PCI_SUBSYSTEM_ID, SVGPU_SUBSYS_ID);
 
 	cfg[PCI_CAPABILITY_LIST] = SVGPU_CAP_MSIX;
+	/*
+	 * No INTx: the function is MSI-X only.  Advertising a pin without a
+	 * GSI behind it just makes vfio-pci log "can't derive routing".
+	 */
 	cfg[PCI_INTERRUPT_LINE] = 0x00;
-	cfg[PCI_INTERRUPT_PIN] = 0x01;
+	cfg[PCI_INTERRUPT_PIN] = 0x00;
 
 	svgpu_init_msix_cap(cfg);
 	svgpu_init_pcie_cap(cfg);
