@@ -57,4 +57,27 @@ echo
 echo "### struct pci_host_bridge"
 sed -n '/^struct pci_host_bridge {/,/^};/p' "$INC/linux/pci.h"
 echo
+echo "### VFIO config"
+if [ -n "$CFG" ]; then
+	grep -E '^CONFIG_VFIO' "$CFG"
+fi
+echo
+echo "### struct vfio_device_ops"
+sed -n '/^struct vfio_device_ops {/,/^};/p' "$INC/linux/vfio.h"
+echo
+echo "### struct vfio_device (head)"
+sed -n '/^struct vfio_device {/,/^};/p' "$INC/linux/vfio.h" | head -n 40
+echo
+echo "### vfio-pci-core prototypes"
+grep -nE 'vfio_pci_core_(register_device|unregister_device|enable|finish_enable|read\b|write\b|mmap|ioctl|request|match|init_dev|release_dev|err_handlers)' "$INC/linux/vfio_pci_core.h"
+echo
+echo "### struct vfio_pci_core_device"
+sed -n '/^struct vfio_pci_core_device {/,/^};/p' "$INC/linux/vfio_pci_core.h"
+echo
+echo "### vfio_alloc_device / vfio_put_device"
+grep -nE 'vfio_alloc_device|vfio_put_device|vfio_iommufd_physical_bind|vfio_iommufd_physical_unbind' "$INC/linux/vfio.h"
+echo
+echo "### VFIO_REGION / IRQ helpers"
+grep -nE 'VFIO_PCI_(BAR0|CONFIG)_REGION_INDEX|VFIO_PCI_OFFSET_TO_INDEX|VFIO_PCI_INDEX_TO_OFFSET|VFIO_REGION_INFO_FLAG_MMAP' "$INC/linux/vfio_pci_core.h" "$INC/uapi/linux/vfio.h" 2>/dev/null | head -n 20
+echo
 echo "### probe done: $OUT"
