@@ -23,8 +23,16 @@ for sysdev in /sys/bus/pci/devices/*; do
 done
 
 if grep -q '^svgpu ' /proc/modules 2>/dev/null; then
-	echo "unload: asking the module to tear down its devices"
-	echo 1 > /sys/module/svgpu/parameters/stop 2>/dev/null || true
+	echo "unload: releasing the virtual devices"
+	if [ -e /sys/module/svgpu/parameters/stop ]; then
+		echo 1 2>/dev/null > /sys/module/svgpu/parameters/stop || true
+	else
+		for sysdev in /sys/bus/pci/devices/*; do
+			[ "$(cat "$sysdev/vendor" 2>/dev/null)" = "0x5356" ] || continue
+			echo "unload: removing $(basename "$sysdev") from the PCI bus"
+			echo 1 2>/dev/null > "$sysdev/remove" || true
+		done
+	fi
 	sleep 1
 	echo "unload: rmmod svgpu"
 	if ! rmmod svgpu; then

@@ -20,8 +20,18 @@ fi
 if grep -q '^svgpu ' /proc/modules 2>/dev/null; then
 	echo "load: svgpu already loaded, unloading first"
 	if ! rmmod svgpu 2>/dev/null; then
-		echo "load: module is referenced by the IOMMU core, asking it to tear down"
-		echo 1 > /sys/module/svgpu/parameters/stop 2>/dev/null || true
+		echo "load: module is referenced by the IOMMU core, releasing it"
+		if [ -e /sys/module/svgpu/parameters/stop ]; then
+			echo 1 2>/dev/null > /sys/module/svgpu/parameters/stop || true
+		else
+			# Builds without the stop knob: removing the PCI function makes
+			# the IOMMU core drop its module reference.
+			for d in /sys/bus/pci/devices/*; do
+				[ "$(cat "$d/vendor" 2>/dev/null)" = "0x5356" ] || continue
+				echo "load: removing $(basename "$d") from the PCI bus"
+				echo 1 2>/dev/null > "$d/remove" || true
+			done
+		fi
 		sleep 1
 		if ! rmmod svgpu; then
 			echo "load: rmmod still failed - a VM that owns the device is probably running."
