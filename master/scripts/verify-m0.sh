@@ -62,8 +62,8 @@ echo "== A3: IOMMU group =="
 if [ -z "$DEV" ]; then
 	bad "no device, cannot check IOMMU group"
 else
-	GRPLINK="$(readlink -f "$SYSDEV/iommu_group" 2>/dev/null || true)"
-	if [ -n "$GRPLINK" ]; then
+	if [ -L "$SYSDEV/iommu_group" ]; then
+		GRPLINK="$(readlink -f "$SYSDEV/iommu_group")"
 		GRP="$(basename "$GRPLINK")"
 		ok "IOMMU group $GRP ($GRPLINK)"
 		if [ -e "/sys/kernel/iommu_groups/$GRP/devices/$DEV" ]; then

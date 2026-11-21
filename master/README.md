@@ -119,10 +119,12 @@ sudo insmod svgpu.ko class_code=0x038000
 
 ```
 svgpu: loading 0.1.0-M0 (num_hosts=1, domain_base=1)
-svgpu: software IOMMU registered
+svgpu: software IOMMU registered (dedicated software fwnode)
 svgpu: 32-bit high MMIO window at 0xd0000000-0xd000ffff
 svgpu: 0001:00:00.0 display controller ready
-svgpu-iommu: probed 0001:00:00.0
+0001:00:00.0: svgpu-iommu: fwspec attached
+0001:00:00.0: svgpu-iommu: probed 0001:00:00.0
+svgpu: IOMMU probe replay done
 svgpu: ready (1 host bridge(s))
 ```
 
@@ -150,7 +152,14 @@ svgpu: ready (1 host bridge(s))
    这样 BAR 被 claim 时 `request_mem_region()` 能成功；如果 window 本身占着
    `iomem_resource`，BAR 的申请会 -EBUSY。
 
-5. **BAR0 没有真实内存做后备。** M0 只要求枚举，guest 没有驱动不会碰 BAR。
+5. **为什么要有自己的 fwnode。** 设备靠 fwspec（正常由固件 ACPI IORT / DT 提供）找到自己的
+   IOMMU。虚拟 PCI 设备没有固件描述，所以模块自己建一个 software fwnode，IOMMU 注册在它上面，
+   再把同一个 fwnode 写进每张假设备的 fwspec。设备被 PCI core 添加时 fwspec 还不存在，
+   因此加载末尾会注册一个临时 IOMMU 实例，让内核把所有设备的 IOMMU probe 重放一遍，
+   这次 fwspec 就指到我们的 ops 上了。不依赖「没有 fwspec 就落到 NULL-fwnode IOMMU」的兜底，
+   主机上有真 IOMMU 时也不会被抢走。
+
+6. **BAR0 没有真实内存做后备。** M0 只要求枚举，guest 没有驱动不会碰 BAR。
    等做到 M1（门铃/寄存器），大量 MMIO 访问需要被模块捕获，那时会用 VFIO
    变体驱动（`vfio-pci-core`）在核里仿真 BAR，而不是让 QEMU 直接 mmap
    物理地址——这也是 pci-sim 走的路。

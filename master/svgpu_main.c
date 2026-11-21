@@ -264,6 +264,20 @@ static int __init svgpu_init(void)
 			goto err_hosts;
 	}
 
+	/*
+	 * The devices were discovered before they knew about our IOMMU.  Attach
+	 * the fwspec now and make the core probe them once more so they end up
+	 * in an IOMMU group - without it libvirt/VFIO refuse the device.
+	 */
+	err = svgpu_iommu_attach_devices();
+	if (err)
+		pr_warn("svgpu: some devices could not be attached to the IOMMU: %d\n",
+			err);
+
+	err = svgpu_iommu_replay();
+	if (err)
+		pr_warn("svgpu: IOMMU probe replay failed: %d\n", err);
+
 	pr_info("svgpu: ready (%u host bridge(s))\n", num_hosts);
 	return 0;
 

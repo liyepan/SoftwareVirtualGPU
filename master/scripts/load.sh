@@ -57,7 +57,13 @@ if [ -n "$DEV" ]; then
 	ls -l "/sys/bus/pci/devices/$DEV/" 2>/dev/null | grep -E 'iommu_group|resource|driver|vendor|class' || true
 	echo
 	echo "== iommu group =="
-	readlink -f "/sys/bus/pci/devices/$DEV/iommu_group" 2>/dev/null || echo "(none)"
+	if [ -L "/sys/bus/pci/devices/$DEV/iommu_group" ]; then
+		GRP="$(basename "$(readlink -f "/sys/bus/pci/devices/$DEV/iommu_group")")"
+		echo "group $GRP: /sys/kernel/iommu_groups/$GRP"
+		ls "/sys/kernel/iommu_groups/$GRP/devices/" 2>/dev/null
+	else
+		echo "(none)"
+	fi
 fi
 
 echo

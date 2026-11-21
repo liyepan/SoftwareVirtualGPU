@@ -17,6 +17,20 @@
 struct iommu_device svgpu_iommu_dev;
 struct platform_device *svgpu_iommu_pdev;
 
+/*
+ * Devices are matched to an IOMMU through their fwspec, which normally comes
+ * from firmware (ACPI IORT / DT).  A virtual PCI device has no firmware
+ * description, so the module carries its own software fwnode: the IOMMU is
+ * registered against it and every fake PCI device gets a fwspec pointing at
+ * it.  That makes ops selection deterministic instead of relying on the
+ * "no fwspec -> the NULL-fwnode IOMMU" fallback, which only works when no
+ * other IOMMU registered without a fwnode.
+ */
+static struct fwnode_handle *svgpu_iommu_fwnode;
+
+/* Throwaway handle used once to make the IOMMU core re-probe our devices */
+static struct iommu_device svgpu_iommu_replay;
+
 struct svgpu_iommu_domain {
 	struct iommu_domain domain;
 	struct xarray mappings;
@@ -205,6 +219,8 @@ static struct iommu_device *svgpu_iommu_probe_device(struct device *dev)
 	if (!dev_is_pci(dev))
 		return ERR_PTR(-ENODEV);
 
+	dev_dbg(dev, "svgpu-iommu: probe_device called\n");
+
 	pdev = to_pci_dev(dev);
 	domain = pci_domain_nr(pdev->bus);
 
@@ -260,6 +276,15 @@ int svgpu_iommu_setup(void)
 	};
 	int err;
 
+	svgpu_iommu_fwnode = fwnode_create_software_node(NULL, NULL);
+	if (IS_ERR(svgpu_iommu_fwnode)) {
+		err = PTR_ERR(svgpu_iommu_fwnode);
+		svgpu_iommu_fwnode = NULL;
+		pr_err("svgpu: cannot create IOMMU fwnode: %d\n", err);
+		return err;
+	}
+	pdevinfo.fwnode = svgpu_iommu_fwnode;
+
 	svgpu_iommu_pdev = platform_device_register_full(&pdevinfo);
 	if (IS_ERR(svgpu_iommu_pdev)) {
 		err = PTR_ERR(svgpu_iommu_pdev);
@@ -282,7 +307,7 @@ int svgpu_iommu_setup(void)
 		goto err_sysfs;
 	}
 
-	pr_info("svgpu: software IOMMU registered\n");
+	pr_info("svgpu: software IOMMU registered (dedicated software fwnode)\n");
 	return 0;
 
 err_sysfs:
@@ -290,7 +315,75 @@ err_sysfs:
 err_pdev:
 	platform_device_unregister(svgpu_iommu_pdev);
 	svgpu_iommu_pdev = NULL;
+	fwnode_handle_put(svgpu_iommu_fwnode);
+	svgpu_iommu_fwnode = NULL;
 	return err;
+}
+
+/*
+ * Give every fake PCI function a fwspec that points at our software fwnode.
+ * Must run after the devices exist and before the replay below.
+ */
+int svgpu_iommu_attach_devices(void)
+{
+	struct svgpu_host *host;
+	int err = 0;
+
+	if (!svgpu_iommu_fwnode)
+		return -ENODEV;
+
+	mutex_lock(&svgpu_hosts_lock);
+	list_for_each_entry(host, &svgpu_hosts, list) {
+		struct pci_bus *bus;
+		struct pci_dev *pdev;
+
+		if (!host->bridge || !host->bridge->bus)
+			continue;
+		bus = host->bridge->bus;
+
+		list_for_each_entry(pdev, &bus->devices, bus_list) {
+			int ret = iommu_fwspec_init(&pdev->dev,
+						    svgpu_iommu_fwnode);
+
+			if (ret) {
+				dev_err(&pdev->dev,
+					"svgpu-iommu: cannot attach fwspec: %d\n",
+					ret);
+				err = ret;
+			} else {
+				dev_info(&pdev->dev,
+					 "svgpu-iommu: fwspec attached\n");
+			}
+		}
+	}
+	mutex_unlock(&svgpu_hosts_lock);
+
+	return err;
+}
+
+/*
+ * The core probed our devices when they were added, i.e. before the fwspec
+ * existed.  Registering another IOMMU instance makes it walk every bus and
+ * probe ungrouped devices again; this time the fwspec points at our ops.
+ */
+int svgpu_iommu_replay(void)
+{
+	int err;
+
+	if (!svgpu_iommu_pdev)
+		return -ENODEV;
+
+	memset(&svgpu_iommu_replay, 0, sizeof(svgpu_iommu_replay));
+	err = iommu_device_register(&svgpu_iommu_replay, &svgpu_iommu_ops,
+				    &svgpu_iommu_pdev->dev);
+	if (err) {
+		pr_err("svgpu: IOMMU probe replay failed at register: %d\n", err);
+		return err;
+	}
+
+	iommu_device_unregister(&svgpu_iommu_replay);
+	pr_info("svgpu: IOMMU probe replay done\n");
+	return 0;
 }
 
 void svgpu_iommu_teardown(void)
@@ -300,5 +393,9 @@ void svgpu_iommu_teardown(void)
 	if (svgpu_iommu_pdev) {
 		platform_device_unregister(svgpu_iommu_pdev);
 		svgpu_iommu_pdev = NULL;
+	}
+	if (svgpu_iommu_fwnode) {
+		fwnode_handle_put(svgpu_iommu_fwnode);
+		svgpu_iommu_fwnode = NULL;
 	}
 }

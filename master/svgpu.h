@@ -97,5 +97,7 @@ extern const struct iommu_ops svgpu_iommu_ops;
 extern struct platform_device *svgpu_iommu_pdev;
 int svgpu_iommu_setup(void);
 void svgpu_iommu_teardown(void);
+int svgpu_iommu_attach_devices(void);
+int svgpu_iommu_replay(void);
 
 #endif /* _SVGPU_H */

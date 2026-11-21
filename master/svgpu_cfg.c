@@ -179,8 +179,9 @@ static void svgpu_init_pcie_cap(u8 *cfg)
 
 	cap[PCI_CAP_LIST_ID] = PCI_CAP_ID_EXP;
 	cap[PCI_CAP_LIST_NEXT] = 0;
+	/* Version 1; PCI_EXP_FLAGS_VERS is the field mask, not the value */
 	cfg_write16(cap, PCI_EXP_FLAGS,
-		    PCI_EXP_FLAGS_VERS | (PCI_EXP_TYPE_ENDPOINT << 4));
+		    (1 & PCI_EXP_FLAGS_VERS) | (PCI_EXP_TYPE_ENDPOINT << 4));
 	cfg_write32(cap, PCI_EXP_DEVCAP, PCI_EXP_DEVCAP_FLR);
 	cfg_write16(cap, PCI_EXP_DEVCTL, 0);
 	cfg_write16(cap, PCI_EXP_DEVSTA, 0);
