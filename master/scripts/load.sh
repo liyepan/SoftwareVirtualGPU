@@ -16,9 +16,10 @@ if [ ! -f "$MOD" ]; then
 	exit 1
 fi
 
-if lsmod | grep -q '^svgpu '; then
-	echo "load: svgpu already loaded, reloading"
-	rmmod svgpu || exit 1
+# Read /proc/modules directly: lsmod | grep -q would trip pipefail via SIGPIPE
+if grep -q '^svgpu ' /proc/modules 2>/dev/null; then
+	echo "load: svgpu already loaded, unloading first"
+	rmmod svgpu || { echo "load: rmmod failed (in use?)"; exit 1; }
 fi
 
 echo "load: insmod $MOD"

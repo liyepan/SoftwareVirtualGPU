@@ -22,7 +22,7 @@ for sysdev in /sys/bus/pci/devices/*; do
 	esac
 done
 
-if lsmod | grep -q '^svgpu '; then
+if grep -q '^svgpu ' /proc/modules 2>/dev/null; then
 	echo "unload: rmmod svgpu"
 	rmmod svgpu || exit 1
 else

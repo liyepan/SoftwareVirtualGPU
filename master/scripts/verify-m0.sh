@@ -20,7 +20,7 @@ ok()  { printf '  [pass] %s\n' "$*"; PASS=$((PASS + 1)); }
 bad() { printf '  [FAIL] %s\n' "$*"; FAIL=$((FAIL + 1)); }
 
 echo "== module =="
-if lsmod | grep -q '^svgpu '; then
+if grep -q '^svgpu ' /proc/modules 2>/dev/null; then
 	ok "svgpu module loaded"
 else
 	bad "svgpu module is not loaded (run scripts/load.sh)"
@@ -86,7 +86,7 @@ echo
 echo "== A2/A3: vfio-pci path =="
 if [ "$WANT_VFIO" -eq 1 ] && [ -n "$DEV" ]; then
 	GRP="$(basename "$(readlink -f "$SYSDEV/iommu_group")")"
-	if ! lsmod | grep -q '^vfio_pci '; then
+	if ! grep -q '^vfio_pci ' /proc/modules 2>/dev/null; then
 		modprobe vfio-pci || bad "modprobe vfio-pci failed"
 	fi
 
