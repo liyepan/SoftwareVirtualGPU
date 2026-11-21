@@ -237,6 +237,55 @@ static void svgpu_destroy_all_hosts(void)
 		svgpu_host_destroy(host);
 }
 
+/*
+ * The IOMMU core takes a module reference for every device it probed with our
+ * ops, so as long as a fake PCI function exists 'rmmod svgpu' is refused with
+ * "Module svgpu is in use".  Writing 1 here tears the devices and the software
+ * IOMMU down from outside module_exit, which drops those references; 'rmmod'
+ * then works.  A running VM that owns the device must be stopped first.
+ */
+static bool svgpu_stopped;
+static struct work_struct svgpu_stop_work;
+
+static void svgpu_stop_worker(struct work_struct *work)
+{
+	pr_info("svgpu: stop requested, removing virtual devices\n");
+	svgpu_destroy_all_hosts();
+	svgpu_iommu_teardown();
+	smp_store_release(&svgpu_stopped, true);
+	pr_info("svgpu: torn down - 'rmmod svgpu' now succeeds\n");
+}
+
+static int svgpu_stop_set(const char *val, const struct kernel_param *kp)
+{
+	bool enable;
+	int ret;
+
+	ret = kstrtobool(val, &enable);
+	if (ret)
+		return ret;
+	if (!enable)
+		return 0;
+	if (READ_ONCE(svgpu_stopped))
+		return 0;
+
+	schedule_work(&svgpu_stop_work);
+	return 0;
+}
+
+static int svgpu_stop_get(char *buffer, const struct kernel_param *kp)
+{
+	return sysfs_emit(buffer, "%d\n", READ_ONCE(svgpu_stopped) ? 1 : 0);
+}
+
+static const struct kernel_param_ops svgpu_stop_ops = {
+	.set = svgpu_stop_set,
+	.get = svgpu_stop_get,
+};
+module_param_cb(stop, &svgpu_stop_ops, NULL, 0644);
+MODULE_PARM_DESC(stop,
+		 "write 1 to remove the virtual devices and unregister the IOMMU before rmmod");
+
 /* After the replay: tell explicitly whether each fake function got a group */
 static void svgpu_report_groups(void)
 {
@@ -270,6 +319,8 @@ static int __init svgpu_init(void)
 
 	pr_info("svgpu: loading %s (num_hosts=%u, domain_base=%d)\n",
 		SVGPU_VERSION, num_hosts, domain_base);
+
+	INIT_WORK(&svgpu_stop_work, svgpu_stop_worker);
 
 	if (!num_hosts || num_hosts > SVGPU_MAX_HOSTS) {
 		pr_err("svgpu: num_hosts must be 1..%d\n", SVGPU_MAX_HOSTS);
@@ -318,8 +369,10 @@ err_hosts:
 static void __exit svgpu_exit(void)
 {
 	pr_info("svgpu: unloading\n");
-	svgpu_destroy_all_hosts();
-	svgpu_iommu_teardown();
+	if (!READ_ONCE(svgpu_stopped)) {
+		svgpu_destroy_all_hosts();
+		svgpu_iommu_teardown();
+	}
 	pr_info("svgpu: unloaded\n");
 }
 

@@ -23,6 +23,9 @@ for sysdev in /sys/bus/pci/devices/*; do
 done
 
 if grep -q '^svgpu ' /proc/modules 2>/dev/null; then
+	echo "unload: asking the module to tear down its devices"
+	echo 1 > /sys/module/svgpu/parameters/stop 2>/dev/null || true
+	sleep 1
 	echo "unload: rmmod svgpu"
 	if ! rmmod svgpu; then
 		echo "unload: rmmod failed - shut down any VM that owns the device first"

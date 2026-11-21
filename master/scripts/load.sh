@@ -19,11 +19,16 @@ fi
 # Read /proc/modules directly: lsmod | grep -q would trip pipefail via SIGPIPE
 if grep -q '^svgpu ' /proc/modules 2>/dev/null; then
 	echo "load: svgpu already loaded, unloading first"
-	if ! rmmod svgpu; then
-		echo "load: rmmod failed - a VM that owns the device is probably running."
-		echo "load: shut it down first (virt-manager, or: sudo virsh shutdown <vm>)"
-		echo "load: check with: sudo virsh list --all"
-		exit 1
+	if ! rmmod svgpu 2>/dev/null; then
+		echo "load: module is referenced by the IOMMU core, asking it to tear down"
+		echo 1 > /sys/module/svgpu/parameters/stop 2>/dev/null || true
+		sleep 1
+		if ! rmmod svgpu; then
+			echo "load: rmmod still failed - a VM that owns the device is probably running."
+			echo "load: shut it down first (virt-manager, or: sudo virsh shutdown <vm>)"
+			echo "load: check with: sudo virsh list --all"
+			exit 1
+		fi
 	fi
 fi
 
