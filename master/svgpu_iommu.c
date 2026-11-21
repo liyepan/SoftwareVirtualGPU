@@ -29,7 +29,7 @@ struct platform_device *svgpu_iommu_pdev;
 static struct fwnode_handle *svgpu_iommu_fwnode;
 
 /* Throwaway handle used once to make the IOMMU core re-probe our devices */
-static struct iommu_device svgpu_iommu_replay;
+static struct iommu_device svgpu_iommu_replay_dev;
 
 struct svgpu_iommu_domain {
 	struct iommu_domain domain;
@@ -373,15 +373,15 @@ int svgpu_iommu_replay(void)
 	if (!svgpu_iommu_pdev)
 		return -ENODEV;
 
-	memset(&svgpu_iommu_replay, 0, sizeof(svgpu_iommu_replay));
-	err = iommu_device_register(&svgpu_iommu_replay, &svgpu_iommu_ops,
+	memset(&svgpu_iommu_replay_dev, 0, sizeof(svgpu_iommu_replay_dev));
+	err = iommu_device_register(&svgpu_iommu_replay_dev, &svgpu_iommu_ops,
 				    &svgpu_iommu_pdev->dev);
 	if (err) {
 		pr_err("svgpu: IOMMU probe replay failed at register: %d\n", err);
 		return err;
 	}
 
-	iommu_device_unregister(&svgpu_iommu_replay);
+	iommu_device_unregister(&svgpu_iommu_replay_dev);
 	pr_info("svgpu: IOMMU probe replay done\n");
 	return 0;
 }
