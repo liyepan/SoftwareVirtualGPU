@@ -237,6 +237,32 @@ static void svgpu_destroy_all_hosts(void)
 		svgpu_host_destroy(host);
 }
 
+/* After the replay: tell explicitly whether each fake function got a group */
+static void svgpu_report_groups(void)
+{
+	struct svgpu_host *host;
+
+	mutex_lock(&svgpu_hosts_lock);
+	list_for_each_entry(host, &svgpu_hosts, list) {
+		struct pci_bus *bus;
+		struct pci_dev *pdev;
+
+		if (!host->bridge || !host->bridge->bus)
+			continue;
+		bus = host->bridge->bus;
+
+		list_for_each_entry(pdev, &bus->devices, bus_list) {
+			if (pdev->dev.iommu_group)
+				pr_info("svgpu: %s is in an IOMMU group\n",
+					pci_name(pdev));
+			else
+				pr_err("svgpu: %s has NO IOMMU group\n",
+				       pci_name(pdev));
+		}
+	}
+	mutex_unlock(&svgpu_hosts_lock);
+}
+
 static int __init svgpu_init(void)
 {
 	unsigned int i;
@@ -277,6 +303,8 @@ static int __init svgpu_init(void)
 	err = svgpu_iommu_replay();
 	if (err)
 		pr_warn("svgpu: IOMMU probe replay failed: %d\n", err);
+
+	svgpu_report_groups();
 
 	pr_info("svgpu: ready (%u host bridge(s))\n", num_hosts);
 	return 0;
